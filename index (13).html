@@ -1,0 +1,67 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bar dos Finalistas</title>
+<style>
+body{margin:0;background:#e6f4ff;color:#0b2a5b;font:16px/1.45 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}h1{margin:8px 0 0;font-size:1.8rem;text-align:center}.sub{text-align:center;margin:0 0 16px}
+img{width:100%;border-radius:18px;border:4px solid #fff}
+section,article{background:#fff;border-radius:16px;padding:14px;margin:12px 0}article{background:#f3faff}
+input,select,button{font:inherit;box-sizing:border-box;border-radius:12px;padding:10px;border:2px solid #b9d9f5;color:inherit;background:#fff;width:100%;margin:4px 0}
+button{background:#0b2a5b;color:#fff;border:3px solid #0b2a5b;cursor:pointer;transition:.2s}button:disabled{opacity:.5}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}nav button{padding:8px 2px;font-size:.85rem}
+nav button[aria-selected=true]{border-color:#fff;box-shadow:0 0 0 2px #0b2a5b}
+.l{display:flex;justify-content:space-between;gap:8px;align-items:center}.l button{width:auto}
+progress{width:100%;height:16px;accent-color:#0b2a5b}.grande{font-size:2rem;font-weight:bold;text-align:center}
+#aviso{position:sticky;bottom:8px;background:#0b2a5b;color:#fff;border:2px solid #fff;border-radius:12px;padding:10px}#aviso:empty{display:none}
+</style>
+<main><div id="banner"></div><h1>BAR DOS FINALISTAS</h1><p class="sub">Área dos Formandos</p><div id="app"></div><p id="aviso" role="status"></p></main>
+<script>
+const $=i=>document.getElementById(i), esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const R=c=>(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const centavos=t=>/^\d+([.,]\d{1,2})?$/.test(t.trim())?Math.round(parseFloat(t.replace(",","."))*100):0;
+let sess=JSON.parse(sessionStorage.s||"null"),D,aba="Vendas",carrinho=[],chave,mes,quem="",enviando=false;
+const aviso=t=>$("aviso").textContent=t;
+const U="https://yylutsabmhnraldxribk.supabase.co",K="sb_publishable_V_v1hJqZvEhz4KIJT1AiQg_bfxFMDxh";
+async function auth(corpo,tipo){
+ const r=await fetch(U+"/auth/v1/token?grant_type="+tipo,{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify(corpo)});
+ if(!r.ok)throw Error("Código incorreto");sess=await r.json();sessionStorage.s=JSON.stringify(sess)}
+async function api(acao,d={},de_novo){
+ const r=await fetch(U+"/rest/v1/rpc/api",{method:"POST",headers:{apikey:K,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json"},body:JSON.stringify({acao,d})});
+ if(r.status==401&&!de_novo){try{await auth({refresh_token:sess.refresh_token},"refresh_token")}catch{sair();throw Error("Entre novamente")}return api(acao,d,true)}
+ const j=await r.json();if(!r.ok){const m=j.message||"Erro";if(/Entre novamente|indisponível/.test(m))sair();throw Error(m)}return j}
+const tentar=f=>f().catch(e=>aviso(e.message));
+function sair(){sess=null;sessionStorage.clear();$("banner").innerHTML="";
+ $("app").innerHTML=`<section><label>Código da turma<input id="cod" type="password"></label><button onclick="entrar()">Entrar</button></section>`}
+const entrar=()=>tentar(async()=>{await auth({email:"formandos@bardosfinalistas.com",password:$("cod").value},"password");aviso("");await carregar()});
+async function carregar(){D=await api("dados",mes?{mes}:{});const b=(await api("banner")).url;
+ $("banner").innerHTML=b?`<img src="${esc(b)}" alt="Banner da turma">`:"";tela()}
+const abrir=a=>{aba=a;aviso("");tentar(carregar)};
+const nome=id=>esc((D.formandos.find(f=>f.id==id)||{}).nome||"");
+const linha=(a,b)=>`<div class="l"><span>${a}</span><b>${b}</b></div>`;
+function tela(){
+ const ativos=D.formandos.filter(f=>f.ativo),porFormando=D.formandos.map(f=>linha(esc(f.nome),R(f.total))).join("");let h="";
+ if(aba=="Vendas"){const prods=D.produtos.filter(p=>p.disponivel&&!p.excluido&&p.preco);
+  h=`<section><label>Quem vendeu?<select id="quem" onchange="quem=this.value"><option value="">Selecione o formando</option>${ativos.map(f=>`<option value="${f.id}" ${f.id==quem?"selected":""}>${esc(f.nome)}</option>`).join("")}</select></label>
+  <label>Produto<select id="prod" onchange="$('outros').hidden=this.value!='o'">${prods.map(p=>`<option value="${p.id}">${esc(p.nome)} (${R(p.preco)})</option>`).join("")}<option value="o">Outros</option></select></label>
+  <div id="outros" ${prods.length?"hidden":""}><input id="onome" placeholder="Nome do produto"><input id="opreco" inputmode="decimal" placeholder="Valor, ex.: 4,50"></div>
+  <label>Quantidade<input id="qtd" type="number" min="1" value="1"></label><button onclick="adicionar()">Adicionar à venda</button></section>
+  <section>${carrinho.map((i,n)=>`<div class="l"><span>${i.qtd} × ${esc(i.nome)}</span><b>${R(i.qtd*i.preco)}</b><button onclick="tirar(${n})">Remover</button></div>`).join("")||"Nenhum item na venda."}
+  ${linha("Total",R(carrinho.reduce((s,i)=>s+i.qtd*i.preco,0)))}<button onclick="finalizar()">Finalizar venda</button></section>
+  <section><input id="sug" placeholder="Sugerir produto para o cardápio"><button onclick="sugerir()">Enviar sugestão</button></section>`}
+ if(aba=="Histórico")h=`<section>${linha("Total da turma",R(D.total))}${porFormando}</section>`+[...D.vendas].reverse().map(v=>`<section>${linha(nome(v.formando_id),R(v.total))}<small>${esc(v.criada)}${v.cancelada?" (cancelada)":""}</small>${v.itens.map(i=>linha(`${i.qtd} × ${esc(i.nome)} a ${R(i.preco)}`,R(i.qtd*i.preco))).join("")}</section>`).join("");
+ if(aba=="Metas")h=D.metas.map(m=>`<section><b>${m.mes.split("-").reverse().join("/")}</b>${linha("Meta",R(m.valor))}${linha("Vendido no mês",R(m.vendido))}<progress max="100" value="${m.porcentagem}"></progress>${m.porcentagem}% alcançado</section>`).join("")||"<section>Nenhuma meta cadastrada ainda.</section>";
+ if(aba=="Formatura"){const c=D.contagem;
+  h=`<section class="grande">${!c?"Data da formatura ainda não definida":c.chegou?`🎉💙🎓💙🎉<br>CHEGOU O GRANDE DIA! 🎓<p style="font-size:1rem;font-weight:normal">Nossa formatura chegou! Depois de tantos momentos, esforços e conquistas, chegou a hora de celebrar essa etapa tão especial. Que venham novos sonhos e caminhos! 💙</p>`:`${c.meses} meses, ${c.dias} dias e ${c.horas} horas`}</section>
+  <section>${linha("Valor estimado da formatura",R(D.formatura.valor))}${linha("Total vendido",R(D.total))}${linha("Das vendas, já recebido",R(D.vendas_recebidas))}${linha("Caixinha",R(D.caixinha))}</section>
+  <section><b>Vendido por formando</b>${porFormando}</section>
+  <section><label>Mensalidade do mês<input type="month" value="${D.mes}" onchange="mes=this.value;tentar(carregar)"></label>${ativos.map(f=>linha(esc(f.nome),D.pendentes.includes(f.id)?"Pendente":"Pago")).join("")}</section>`}
+ $("app").innerHTML=`<nav>${["Vendas","Histórico","Metas","Formatura"].map(a=>`<button aria-selected="${a==aba}" onclick="abrir('${a}')">${a}</button>`).join("")}</nav>${h}`}
+function adicionar(){const v=$("prod").value,qtd=Number($("qtd").value),p=D.produtos.find(p=>p.id==v);
+ const i=v=="o"?{nome:$("onome").value.trim(),preco:centavos($("opreco").value),qtd}:{produto_id:p.id,nome:p.nome,preco:p.preco,qtd};
+ if(!i.nome||!i.preco||!Number.isInteger(qtd)||qtd<1)return aviso("Confira o nome, o valor e a quantidade.");
+ carrinho.push(i);chave=null;aviso("");tela()}
+function tirar(n){carrinho.splice(n,1);chave=null;tela()}
+const finalizar=()=>tentar(async()=>{if(!quem)return aviso("Selecione quem vendeu.");if(!carrinho.length)return aviso("Adicione um produto.");if(enviando)return;
+ enviando=true;chave=chave||Date.now()+"-"+Math.random();
+ try{await api("vender",{formando_id:Number(quem),itens:carrinho,chave});carrinho=[];quem="";chave=null;await carregar();aviso("Venda salva.")}finally{enviando=false}});
+const sugerir=()=>tentar(async()=>{await api("sugerir",{nome:$("sug").value});$("sug").value="";aviso("Sugestão enviada.")});
+sess?tentar(carregar):sair();
+</script></html>
