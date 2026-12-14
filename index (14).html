@@ -1,0 +1,77 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bar dos Finalistas</title>
+<style>
+:root{--az:#0b2a5b;--vivo:#1e6bff;--sombra:0 8px 24px rgba(11,42,91,.12)}
+body{margin:0;color:var(--az);font:16px/1.45 "Trebuchet MS",system-ui,sans-serif;background:linear-gradient(180deg,#4da3ff 0%,#2f80ff 55%,#1e6bff 100%) fixed;min-height:100vh}
+main{max-width:640px;margin:auto;padding:16px}
+h1{margin:14px 0 6px;font-size:1.9rem;text-align:center;letter-spacing:.5px;color:#fff;text-shadow:0 2px 10px rgba(11,42,91,.5)}
+.sub{display:table;margin:0 auto 18px;padding:4px 16px;background:#fff;border-radius:999px;box-shadow:var(--sombra);font-weight:bold;color:var(--vivo)}
+#banner img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover;border:0;border-radius:0 0 40px 40px;box-shadow:0 10px 28px rgba(11,42,91,.22)}
+#pv{width:100%;border-radius:18px;margin:6px 0}
+section,article{background:#fff;border-radius:22px;padding:16px;margin:14px 0;box-shadow:var(--sombra);animation:subir .35s ease both}
+@keyframes subir{from{opacity:0;transform:translateY(8px)}}
+input,select,button{font:inherit;box-sizing:border-box;border-radius:14px;padding:11px;border:2px solid #cfe6fb;color:inherit;background:#f7fbff;width:100%;margin:4px 0;transition:.2s}
+input:focus,select:focus{outline:none;border-color:var(--vivo);box-shadow:0 0 0 3px rgba(30,107,255,.2)}
+button{background:linear-gradient(135deg,var(--vivo),var(--az));color:#fff;border:3px solid transparent;cursor:pointer;font-weight:bold;box-shadow:0 4px 12px rgba(30,107,255,.3)}
+button:active{transform:scale(.97)}button:disabled{opacity:.5}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav button{padding:9px 4px;font-size:.85rem;background:#fff;color:var(--az);box-shadow:0 4px 12px rgba(11,42,91,.22)}
+nav button[aria-selected=true]{background:var(--az);color:#fff;border-color:#fff;box-shadow:0 0 0 2px var(--vivo),0 6px 16px rgba(30,107,255,.45)}
+.l{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0}.l button{width:auto}
+progress{appearance:none;width:100%;height:16px;border:0;border-radius:999px;overflow:hidden;background:#dbeeff}
+progress::-webkit-progress-bar{background:#dbeeff}progress::-webkit-progress-value{background:linear-gradient(90deg,#5aa8ff,var(--vivo));border-radius:999px}progress::-moz-progress-bar{background:var(--vivo)}
+.grande{font-size:2rem;font-weight:bold;text-align:center;background:linear-gradient(135deg,#fff,#e4f2ff)}
+#aviso{position:sticky;bottom:10px;background:var(--az);color:#fff;border:2px solid #fff;border-radius:16px;padding:10px 14px;box-shadow:var(--sombra)}#aviso:empty{display:none}
+</style>
+<div id="banner"></div><main><h1 id="tit">BAR DOS FINALISTAS</h1><p class="sub">Área dos Formandos</p><div id="app"></div><p id="aviso" role="status"></p></main>
+<script>
+const $=i=>document.getElementById(i), esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const R=c=>(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const centavos=t=>/^\d+([.,]\d{1,2})?$/.test(t.trim())?Math.round(parseFloat(t.replace(",","."))*100):0;
+let sess=JSON.parse(sessionStorage.s||"null"),D,aba="Vendas",carrinho=[],chave,mes,quem="",enviando=false;
+const aviso=t=>$("aviso").textContent=t;
+const U="https://yylutsabmhnraldxribk.supabase.co",K="sb_publishable_V_v1hJqZvEhz4KIJT1AiQg_bfxFMDxh";
+async function auth(corpo,tipo){
+ const r=await fetch(U+"/auth/v1/token?grant_type="+tipo,{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify(corpo)});
+ if(!r.ok)throw Error("Código incorreto");sess=await r.json();sessionStorage.s=JSON.stringify(sess)}
+async function api(acao,d={},de_novo){
+ const r=await fetch(U+"/rest/v1/rpc/api",{method:"POST",headers:{apikey:K,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json"},body:JSON.stringify({acao,d})});
+ if(r.status==401&&!de_novo){try{await auth({refresh_token:sess.refresh_token},"refresh_token")}catch{sair();throw Error("Entre novamente")}return api(acao,d,true)}
+ const j=await r.json();if(!r.ok){const m=j.message||"Erro";if(/Entre novamente|indisponível/.test(m))sair();throw Error(m)}return j}
+const tentar=f=>f().catch(e=>aviso(e.message));
+function sair(){sess=null;sessionStorage.clear();$("banner").innerHTML="";
+ $("app").innerHTML=`<section><label>Código da turma<input id="cod" type="password"></label><button onclick="entrar()">Entrar</button></section>`}
+const entrar=()=>tentar(async()=>{await auth({email:"formandos@bardosfinalistas.com",password:$("cod").value},"password");aviso("");await carregar()});
+async function carregar(){D=await api("dados",mes?{mes}:{});const V=await api("ler",{},false,"visual"),b=V.url;$("tit").hidden=!V.mostrar_titulo;
+ $("banner").innerHTML=b?`<img src="${esc(b)}" alt="Banner da turma">`:"";tela()}
+const abrir=a=>{aba=a;aviso("");tentar(carregar)};
+const nome=id=>esc((D.formandos.find(f=>f.id==id)||{}).nome||"");
+const linha=(a,b)=>`<div class="l"><span>${a}</span><b>${b}</b></div>`;
+function tela(){
+ const ativos=D.formandos.filter(f=>f.ativo),porFormando=D.formandos.map(f=>linha(esc(f.nome),R(f.total))).join("");let h="";
+ if(aba=="Vendas"){const prods=D.produtos.filter(p=>p.disponivel&&!p.excluido&&p.preco);
+  h=`<section><label>Quem vendeu?<select id="quem" onchange="quem=this.value"><option value="">Selecione o formando</option>${ativos.map(f=>`<option value="${f.id}" ${f.id==quem?"selected":""}>${esc(f.nome)}</option>`).join("")}</select></label>
+  <label>Produto<select id="prod" onchange="$('outros').hidden=this.value!='o'">${prods.map(p=>`<option value="${p.id}">${esc(p.nome)} (${R(p.preco)})</option>`).join("")}<option value="o">Outros</option></select></label>
+  <div id="outros" ${prods.length?"hidden":""}><input id="onome" placeholder="Nome do produto"><input id="opreco" inputmode="decimal" placeholder="Valor, ex.: 4,50"></div>
+  <label>Quantidade<input id="qtd" type="number" min="1" value="1"></label><button onclick="adicionar()">Adicionar à venda</button></section>
+  <section>${carrinho.map((i,n)=>`<div class="l"><span>${i.qtd} × ${esc(i.nome)}</span><b>${R(i.qtd*i.preco)}</b><button onclick="tirar(${n})">Remover</button></div>`).join("")||"Nenhum item na venda."}
+  ${linha("Total",R(carrinho.reduce((s,i)=>s+i.qtd*i.preco,0)))}<button onclick="finalizar()">Finalizar venda</button></section>
+  <section><input id="sug" placeholder="Sugerir produto para o cardápio"><button onclick="sugerir()">Enviar sugestão</button></section>`}
+ if(aba=="Histórico")h=`<section>${linha("Total da turma",R(D.total))}${porFormando}</section>`+[...D.vendas].reverse().map(v=>`<section>${linha(nome(v.formando_id),R(v.total))}<small>${esc(v.criada)}${v.cancelada?" (cancelada)":""}</small>${v.itens.map(i=>linha(`${i.qtd} × ${esc(i.nome)} a ${R(i.preco)}`,R(i.qtd*i.preco))).join("")}</section>`).join("");
+ if(aba=="Metas")h=D.metas.map(m=>`<section><b>${m.mes.split("-").reverse().join("/")}</b>${linha("Meta",R(m.valor))}${linha("Vendido no mês",R(m.vendido))}<progress max="100" value="${m.porcentagem}"></progress>${m.porcentagem}% alcançado</section>`).join("")||"<section>Nenhuma meta cadastrada ainda.</section>";
+ if(aba=="Formatura"){const c=D.contagem;
+  h=`<section class="grande">${!c?"Data da formatura ainda não definida":c.chegou?`🎉💙🎓💙🎉<br>CHEGOU O GRANDE DIA! 🎓<p style="font-size:1rem;font-weight:normal">Nossa formatura chegou! Depois de tantos momentos, esforços e conquistas, chegou a hora de celebrar essa etapa tão especial. Que venham novos sonhos e caminhos! 💙</p>`:`${c.meses} meses, ${c.dias} dias e ${c.horas} horas`}</section>
+  <section>${linha("Valor estimado da formatura",R(D.formatura.valor))}${linha("Total vendido",R(D.total))}${linha("Das vendas, já recebido",R(D.vendas_recebidas))}${linha("Caixinha",R(D.caixinha))}</section>
+  <section><b>Vendido por formando</b>${porFormando}</section>
+  <section><label>Mensalidade do mês<input type="month" value="${D.mes}" onchange="mes=this.value;tentar(carregar)"></label>${ativos.map(f=>linha(esc(f.nome),D.pendentes.includes(f.id)?"Pendente":"Pago")).join("")}</section>`}
+ $("app").innerHTML=`<nav>${["Vendas","Histórico","Metas","Formatura"].map(a=>`<button aria-selected="${a==aba}" onclick="abrir('${a}')">${a}</button>`).join("")}</nav>${h}`}
+function adicionar(){const v=$("prod").value,qtd=Number($("qtd").value),p=D.produtos.find(p=>p.id==v);
+ const i=v=="o"?{nome:$("onome").value.trim(),preco:centavos($("opreco").value),qtd}:{produto_id:p.id,nome:p.nome,preco:p.preco,qtd};
+ if(!i.nome||!i.preco||!Number.isInteger(qtd)||qtd<1)return aviso("Confira o nome, o valor e a quantidade.");
+ carrinho.push(i);chave=null;aviso("");tela()}
+function tirar(n){carrinho.splice(n,1);chave=null;tela()}
+const finalizar=()=>tentar(async()=>{if(!quem)return aviso("Selecione quem vendeu.");if(!carrinho.length)return aviso("Adicione um produto.");if(enviando)return;
+ enviando=true;chave=chave||Date.now()+"-"+Math.random();
+ try{await api("vender",{formando_id:Number(quem),itens:carrinho,chave});carrinho=[];quem="";chave=null;await carregar();aviso("Venda salva.")}finally{enviando=false}});
+const sugerir=()=>tentar(async()=>{await api("sugerir",{nome:$("sug").value});$("sug").value="";aviso("Sugestão enviada.")});
+sess?tentar(carregar):sair();
+</script></html>
