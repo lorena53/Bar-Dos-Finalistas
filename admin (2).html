@@ -1,0 +1,104 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Painel - Bar dos Finalistas</title>
+<style>
+:root{--az:#0b2a5b;--vivo:#1e6bff;--sombra:0 8px 24px rgba(11,42,91,.12)}
+body{margin:0;color:var(--az);font:16px/1.45 "Trebuchet MS",system-ui,sans-serif;background:linear-gradient(180deg,#4da3ff 0%,#2f80ff 55%,#1e6bff 100%) fixed;min-height:100vh}
+main{max-width:640px;margin:auto;padding:16px}
+h1{margin:14px 0 6px;font-size:1.9rem;text-align:center;letter-spacing:.5px;color:#fff;text-shadow:0 2px 10px rgba(11,42,91,.5)}
+.sub{display:table;margin:0 auto 18px;padding:4px 16px;background:#fff;border-radius:999px;box-shadow:var(--sombra);font-weight:bold;color:var(--vivo)}
+#banner img{display:block;width:100%;height:auto;max-height:420px;object-fit:cover;border:0;border-radius:0 0 40px 40px;box-shadow:0 10px 28px rgba(11,42,91,.22)}
+#pv{width:100%;border-radius:18px;margin:6px 0}
+section,article{background:#fff;border-radius:22px;padding:16px;margin:14px 0;box-shadow:var(--sombra);animation:subir .35s ease both}
+@keyframes subir{from{opacity:0;transform:translateY(8px)}}
+input,select,button{font:inherit;box-sizing:border-box;border-radius:14px;padding:11px;border:2px solid #cfe6fb;color:inherit;background:#f7fbff;width:100%;margin:4px 0;transition:.2s}
+input:focus,select:focus{outline:none;border-color:var(--vivo);box-shadow:0 0 0 3px rgba(30,107,255,.2)}
+button{background:linear-gradient(135deg,var(--vivo),var(--az));color:#fff;border:3px solid transparent;cursor:pointer;font-weight:bold;box-shadow:0 4px 12px rgba(30,107,255,.3)}
+button:active{transform:scale(.97)}button:disabled{opacity:.5}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav button{width:auto;flex:1}
+nav button{padding:9px 4px;font-size:.85rem;background:#fff;color:var(--az);box-shadow:0 4px 12px rgba(11,42,91,.22)}
+nav button[aria-selected=true]{background:var(--az);color:#fff;border-color:#fff;box-shadow:0 0 0 2px var(--vivo),0 6px 16px rgba(30,107,255,.45)}
+.l{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0}.l button{width:auto}
+progress{appearance:none;width:100%;height:16px;border:0;border-radius:999px;overflow:hidden;background:#dbeeff}
+progress::-webkit-progress-bar{background:#dbeeff}progress::-webkit-progress-value{background:linear-gradient(90deg,#5aa8ff,var(--vivo));border-radius:999px}progress::-moz-progress-bar{background:var(--vivo)}
+.grande{font-size:2rem;font-weight:bold;text-align:center;background:linear-gradient(135deg,#fff,#e4f2ff)}
+#aviso{position:sticky;bottom:10px;background:var(--az);color:#fff;border:2px solid #fff;border-radius:16px;padding:10px 14px;box-shadow:var(--sombra)}#aviso:empty{display:none}
+</style>
+<div id="banner"></div><main><h1 id="tit">BAR DOS FINALISTAS</h1><p class="sub">Painel Administrativo</p><div id="app"></div><p id="aviso" role="status"></p></main>
+<script>
+
+const $=i=>document.getElementById(i), esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const R=c=>(c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const centavos=t=>/^\d+([.,]\d{1,2})?$/.test(t.trim())?Math.round(parseFloat(t.replace(",","."))*100):0;
+let sess=JSON.parse(sessionStorage.s||"null"),D,aba="Resumo",carrinho=[],chave,mes,quem="",enviando=false;
+const aviso=t=>$("aviso").textContent=t;
+const U="https://yylutsabmhnraldxribk.supabase.co",K="sb_publishable_V_v1hJqZvEhz4KIJT1AiQg_bfxFMDxh";
+async function auth(corpo,tipo){
+ const r=await fetch(U+"/auth/v1/token?grant_type="+tipo,{method:"POST",headers:{apikey:K,"Content-Type":"application/json"},body:JSON.stringify(corpo)});
+ if(!r.ok)throw Error("Código incorreto");sess=await r.json();sessionStorage.s=JSON.stringify(sess)}
+async function api(acao,d={},de_novo,fn){fn=fn||(ADM.has(acao)?'admin':MAIS.has(acao)?'mais':'api');
+ const r=await fetch(U+"/rest/v1/rpc/"+fn,{method:"POST",headers:{apikey:K,Authorization:"Bearer "+sess.access_token,"Content-Type":"application/json"},body:JSON.stringify({acao,d})});
+ if(r.status==401&&!de_novo){try{await auth({refresh_token:sess.refresh_token},"refresh_token")}catch{sair();throw Error("Entre novamente")}return api(acao,d,true,fn)}
+ const j=await r.json();if(!r.ok){const m=j.message||"Erro";if(/Entre novamente|indisponível/.test(m))sair();throw Error(m)}return j}
+const tentar=f=>f().catch(e=>aviso(e.message));
+const MAIS=new Set(["dupla_salvar","dupla_remover","escala_salvar","escala_remover"]),ADM=new Set(["formando_salvar","produto_salvar","venda_cancelar","venda_corrigir","mensalidade","meta_salvar","formatura_salvar","recebimento","desconto_add","desconto_cancelar","acesso","banner_salvar","novo_ano","log","descontos","anos","consultar"]);
+let V,nomeAdm=sessionStorage.n||"",ed=null,passo=0,X={descontos:[]},ver=null;
+const T=["Resumo","Vendas","Pessoas","Cardápio","Mensalidades","Metas","Formatura","Identidade visual","Escala","Anos","Histórico"];
+const pedir=t=>{const x=prompt(t);return x&&x.trim()},motivo=()=>pedir("Qual o motivo?");
+const nome=id=>esc((D.formandos.find(f=>f.id==id)||{}).nome||""),linha=(a,b)=>`<div class="l"><span>${a}</span><b>${b}</b></div>`;
+const fazer=(acao,d={},ok="Salvo.")=>tentar(async()=>{await api(acao,{...d,admin:nomeAdm});await carregar();aviso(ok)});
+const btn=(t,f)=>`<button onclick="${f}">${t}</button>`,val=c=>(c/100).toFixed(2).replace(".",",");
+function sair(){sess=null;sessionStorage.clear();$("banner").innerHTML="";$("app").innerHTML=`<section><label>Código do administrador<input id="cod" type="password"></label><button onclick="entrar()">Entrar</button></section>`}
+const entrar=()=>tentar(async()=>{await auth({email:"admin@bardosfinalistas.com",password:$("cod").value},"password");aviso("");await carregar()});
+async function carregar(){D=await api("dados",{mes});mes=D.mes;const Z=await api("dados",{},false,"mais");D.formandos.forEach(f=>f.total=Z.totais[f.id]||0);D.duplas=Z.duplas;D.escala=Z.escala;D.parc=Z.parceiros;X.descontos=(await api("descontos")).descontos;
+ if(aba=="Histórico")X.log=(await api("log")).log;if(aba=="Anos")X.anos=(await api("anos")).anos;
+ V=await api("ler",{},false,"visual");X.url=V.url;$("tit").hidden=!V.mostrar_titulo;$("banner").innerHTML=X.url?`<img src="${esc(X.url)}" alt="Identidade visual">`:"";tela()}
+const abrir=a=>{aba=a;ed=null;passo=0;ver=null;aviso("");tentar(carregar)};
+function tela(){const at=D.formandos.filter(f=>f.ativo),f=D.formatura;let h="";
+ if(aba=="Resumo"){const rec=D.caixinha+X.descontos.filter(x=>!x.cancelado).reduce((s,x)=>s+x.valor,0),m=D.metas.find(m=>m.mes==D.mes);
+  h=`<section>${linha("Total vendido",R(D.total))}${linha("Vendas recebidas (caixa)",R(D.vendas_recebidas))}${linha("Mensalidades recebidas",R(rec))}${linha("Caixinha",R(D.caixinha))}${linha("Pendentes em "+D.mes,R(D.pendentes.length*f.mensalidade))}${linha("Formandos ativos",at.length)}</section>
+  <section><b>Meta de ${D.mes}</b>${m?linha(R(m.vendido)+" de "+R(m.valor),m.porcentagem+"%")+`<progress max="100" value="${m.porcentagem}"></progress>`:"<p>Sem meta cadastrada.</p>"}</section>
+  <section><b>Movimentações recentes</b>${[...D.vendas].reverse().slice(0,5).map(v=>linha(nome(v.formando_id)+" "+esc(v.criada),R(v.total))).join("")||"<p>Nada ainda.</p>"}</section>`}
+ if(aba=="Vendas"){h=`<section><b>Conferir caixa</b>${linha("Total vendido",R(D.total))}${linha("Já recebido",R(D.vendas_recebidas))}<input id="rv" inputmode="decimal" placeholder="Valor, ex.: 50,00">${btn("Registrar recebimento","receber(1)")}${btn("Estornar (com motivo)","receber(-1)")}</section>`;
+  if(ed)h+=`<section><b>Corrigir venda ${ed.id}</b><select id="ef">${D.formandos.map(x=>`<option value="${x.id}" ${x.id==ed.formando_id?"selected":""}>${esc(x.nome)}</option>`).join("")}</select>${ed.itens.map((i,n)=>`<input id="en${n}" value="${esc(i.nome)}"><input id="ep${n}" inputmode="decimal" value="${val(i.preco)}"><input id="eq${n}" type="number" value="${i.qtd}">`).join("")}${btn("Salvar correção","salvarEd()")}${btn("Fechar","ed=null;tela()")}</section>`;
+  h+=[...D.vendas].reverse().map(v=>`<section>${linha(nome(v.formando_id)+(D.parc[v.id]?" vendeu por "+nome(D.parc[v.id])+" (50/50)":""),R(v.total))}<small>${esc(v.criada)}${v.cancelada?" (CANCELADA)":""}</small>${v.itens.map(i=>linha(`${i.qtd} × ${esc(i.nome)} a ${R(i.preco)}`,R(i.qtd*i.preco))).join("")}${v.cancelada?"":btn("Corrigir",`corrigir(${v.id})`)+btn("Cancelar venda",`cancelar(${v.id})`)}</section>`).join("")}
+ if(aba=="Pessoas")h=`<section><input id="pn" placeholder="Nome do formando">${btn("Adicionar formando","novoF()")}</section>`+D.formandos.map(x=>`<section>${linha(esc(x.nome),x.ativo?"":"inativo")}${btn("Renomear",`renomear(${x.id})`)}${btn(x.ativo?"Remover":"Reativar",`ativarF(${x.id})`)}</section>`).join("");
+ if(aba=="Pessoas")h+=((o)=>`<section><b>Duplas de vendas (valor dividido 50/50)</b><select id="da">${o}</select><select id="db">${o}</select>${btn("Criar dupla","dupla()")}${D.duplas.map(x=>linha(nome(x.a)+" e "+nome(x.b),btn("Desfazer",`duplaRem(${x.id})`))).join("")}</section>`)(at.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join(""));
+ if(aba=="Escala")h=`<section><label>Data<input id="edata" type="date"></label><input id="etur" placeholder="Turno ou horário (opcional)">${at.map(x=>`<label><input type="checkbox" id="ec${x.id}" style="width:auto"> ${esc(x.nome)}</label>`).join("")}${btn("Adicionar à escala","escala()")}</section>`+D.escala.map(e=>`<section>${linha(e.data.split("-").reverse().join("/"),esc(e.turno||""))}${e.formandos.map(nome).join(", ")}${btn("Remover",`escRem(${e.id})`)}</section>`).join("");
+ if(aba=="Cardápio")h=`<section><input id="cn" placeholder="Produto"><input id="cp" inputmode="decimal" placeholder="Preço, ex.: 4,50">${btn("Adicionar produto","novoP()")}</section>`+D.produtos.map(p=>`<section>${linha(esc(p.nome),p.preco?R(p.preco):"sem preço")}<small>${p.excluido?"excluído":p.disponivel?"disponível":"indisponível"}</small>${btn("Preço",`prod(${p.id},'preco')`)}${btn(p.disponivel?"Indisponível":"Disponível",`prod(${p.id},'disp')`)}${btn(p.excluido?"Restaurar":"Excluir",`prod(${p.id},'exc')`)}</section>`).join("");
+ if(aba=="Mensalidades")h=`<section><label>Mês<input type="month" value="${D.mes}" onchange="mes=this.value;tentar(carregar)"></label>${linha("Valor da mensalidade",R(f.mensalidade))}${btn("Alterar valor","valorMens()")}${at.map(x=>linha(esc(x.nome),btn(D.pendentes.includes(x.id)?"Pendente":"Pago",`pagar(${x.id},${D.pendentes.includes(x.id)})`))).join("")}</section>
+  <section><b>Caixinha: ${R(D.caixinha)}</b><input id="dn" placeholder="Descrição, ex.: Ônibus"><input id="dv" inputmode="decimal" placeholder="Valor a descontar">${btn("Adicionar desconto","desconto()")}${X.descontos.map(x=>linha(esc(x.descricao)+(x.cancelado?" (cancelado)":""),R(x.valor))+(x.cancelado?"":btn("Cancelar desconto",`descCanc(${x.id})`))).join("")}</section>`;
+ if(aba=="Metas")h=`<section><label>Mês<input id="mm" type="month" value="${D.mes}"></label><input id="mv" inputmode="decimal" placeholder="Meta, ex.: 500,00">${btn("Salvar meta","meta()")}</section>`+D.metas.map(m=>`<section>${linha(m.mes,R(m.valor))}${linha("Vendido",R(m.vendido)+" ("+m.porcentagem+"%)")}</section>`).join("");
+ if(aba=="Formatura")h=`<section><label>Data<input id="fd" type="date" value="${f.data||""}"></label><label>Hora usada na contagem<input id="fh" type="time" value="${(f.hora||"19:00").slice(0,5)}"></label><label>Valor estimado<input id="fv" inputmode="decimal" value="${val(f.valor)}"></label>${btn("Salvar","formatura()")}</section><section><b>Acesso dos formandos</b>${btn("Encerrar acesso da turma","fazer('acesso',{aberto:false,motivo:'encerrado'},'Acesso encerrado.')")}${btn("Reabrir acesso","fazer('acesso',{aberto:true},'Acesso reaberto.')")}</section>`;
+ if(aba=="Identidade visual")h=`<section>${X.url?"<p>Imagem atual no topo.</p>":"<p>Nenhuma imagem.</p>"}<input id="bf" type="file" accept="image/png,image/jpeg,image/webp" onchange="previa(this)"><img id="pv" alt="" hidden>${btn("Salvar imagem","bannerSalvar()")}${btn("Remover imagem","fazer('banner_salvar',{url:null},'Imagem removida.')")}</section><section><b>Título "BAR DOS FINALISTAS" no topo</b><p>${V.mostrar_titulo?"Aparecendo":"Oculto"}</p>${btn(V.mostrar_titulo?"Ocultar título":"Mostrar título","titulo()")}</section>`;
+ if(aba=="Anos"){h=`<section><b>Iniciar novo ano letivo</b>`+(passo==0?`<input id="na" type="number" placeholder="Novo ano, ex.: 2027">${btn("Iniciar novo ano letivo","passo=1;ano=Number($('na').value);tela()")}`:passo==1?`<p>O ano atual será encerrado, seus registros serão arquivados e uma nova turma poderá ser cadastrada. Nada é apagado definitivamente.</p>${btn("Confirmar renovação","passo=2;tela()")}${btn("Cancelar","passo=0;tela()")}`:`<p>Digite RENOVAR para concluir.</p><input id="rn">${btn("Concluir renovação","renovar()")}${btn("Cancelar","passo=0;tela()")}`)+`</section><section><b>Anos arquivados</b>${(X.anos||[]).map(a=>btn("Ano "+a.ano+(a.ativo?" (ativo)":""),`consultar(${a.ano})`)).join("")}</section>`;
+  if(ver)h+=`<section><b>${ver.ano}</b>${linha("Total vendido",R(ver.total))}${linha("Caixinha",R(ver.caixinha))}${ver.formandos.map(x=>linha(esc(x.nome),R(x.total))).join("")}${ver.vendas.map(v=>linha(esc(v.formando)+" "+esc(v.criada)+(v.cancelada?" (cancelada)":""),R(v.total))).join("")}</section>`}
+ if(aba=="Histórico")h=(X.log||[]).map(l=>`<section><b>${esc(l.tipo)}</b> <small>${esc(l.quando)} ${esc(l.admin||"")}</small>${l.motivo?`<br>Motivo: ${esc(l.motivo)}`:""}<br><small>${esc(JSON.stringify(l.antes)||"").slice(0,120)} → ${esc(JSON.stringify(l.depois)||"").slice(0,120)}</small></section>`).join("");
+ $("app").innerHTML=`<input placeholder="Seu nome (opcional, fica no histórico)" value="${esc(nomeAdm)}" onchange="nomeAdm=this.value;sessionStorage.n=nomeAdm"><nav>${T.map(a=>`<button aria-selected="${a==aba}" onclick="abrir('${a}')">${a}</button>`).join("")}</nav>${h}`}
+let ano=0;
+const dupla=()=>fazer("dupla_salvar",{a:Number($("da").value),b:Number($("db").value)},"Dupla criada.");
+const duplaRem=id=>fazer("dupla_remover",{id},"Dupla desfeita.");
+const escala=()=>fazer("escala_salvar",{data:$("edata").value,turno:$("etur").value,formandos:D.formandos.filter(f=>f.ativo&&$("ec"+f.id).checked).map(f=>f.id)},"Escala salva.");
+const escRem=id=>fazer("escala_remover",{id},"Removido.");
+const titulo=()=>tentar(async()=>{await api("titulo",{mostrar:!V.mostrar_titulo,admin:nomeAdm},false,"visual");await carregar();aviso("Salvo.")});
+const receber=async s=>{const v=centavos($("rv").value);if(!v)return aviso("Informe o valor.");const m=s<0?await motivo():"";if(s<0&&!m)return;fazer("recebimento",{valor:s*v,motivo:m},"Registrado.")};
+const corrigir=id=>{const v=D.vendas.find(v=>v.id==id);ed={id,formando_id:v.formando_id,itens:v.itens.map(i=>({...i}))};tela()};
+const salvarEd=async()=>{const itens=ed.itens.map((_,n)=>({nome:$("en"+n).value,preco:centavos($("ep"+n).value),qtd:Number($("eq"+n).value)})),m=await motivo();if(m)fazer("venda_corrigir",{id:ed.id,formando_id:Number($("ef").value),itens,motivo:m},"Venda corrigida.")};
+const cancelar=async id=>{const m=await motivo();if(m)fazer("venda_cancelar",{id,motivo:m},"Venda cancelada.")};
+const novoF=()=>fazer("formando_salvar",{nome:$("pn").value});
+const renomear=id=>{const n=pedir("Novo nome");const x=D.formandos.find(x=>x.id==id);if(n)fazer("formando_salvar",{id,nome:n,ativo:x.ativo})};
+const ativarF=id=>{const x=D.formandos.find(x=>x.id==id);fazer("formando_salvar",{id,nome:x.nome,ativo:!x.ativo})};
+const novoP=()=>fazer("produto_salvar",{nome:$("cn").value,preco:centavos($("cp").value)});
+async function prod(id,o){const p=D.produtos.find(p=>p.id==id);let pr=p.preco,di=p.disponivel,ex=p.excluido;
+ if(o=="preco"||!pr){pr=centavos(pedir("Preço, ex.: 4,50")||"");if(!pr)return}if(o=="disp")di=!di;if(o=="exc")ex=!ex;
+ fazer("produto_salvar",{id,nome:p.nome,preco:pr,disponivel:di,excluido:ex})}
+const pagar=(id,pago)=>fazer("mensalidade",{formando_id:id,mes:D.mes,pago});
+const valorMens=()=>{const v=centavos(pedir("Novo valor da mensalidade")||"");if(v)fazer("formatura_salvar",{mensalidade:v})};
+const desconto=()=>fazer("desconto_add",{descricao:$("dn").value,valor:centavos($("dv").value),chave:Date.now()+"-"+Math.random()});
+const descCanc=async id=>{const m=await motivo();if(m)fazer("desconto_cancelar",{id,motivo:m})};
+const meta=()=>fazer("meta_salvar",{mes:$("mm").value,valor:centavos($("mv").value)});
+const formatura=()=>fazer("formatura_salvar",{data:$("fd").value,hora:$("fh").value,valor:centavos($("fv").value)});
+function previa(i){const a=i.files[0];if(!a)return;if(a.size>2e6)return aviso("A imagem tem mais de 2 MB.");const r=new FileReader();r.onload=()=>{window.nb=r.result;$("pv").src=r.result;$("pv").hidden=false};r.readAsDataURL(a)}
+const bannerSalvar=()=>window.nb?fazer("banner_salvar",{url:window.nb},"Imagem salva."):aviso("Escolha uma imagem.");
+const renovar=()=>fazer("novo_ano",{ano,confirmar:true,segunda_confirmacao:$("rn").value.trim()},"Novo ano iniciado.").then(()=>{passo=0});
+const consultar=a=>tentar(async()=>{ver=await api("consultar",{ano:a});tela()});
+sess?tentar(carregar):sair();
+</script></html>
